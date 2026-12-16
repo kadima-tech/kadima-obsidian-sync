@@ -172,7 +172,7 @@ export class FakeVault extends EventEmitter {
 
 export class FakeApp {
   public vault: FakeVault;
-  public fileManager: { trashFile: (file: TFile) => Promise<void> };
+  public fileManager: { trashFile: (file: TFile) => Promise<boolean | void> };
   public workspace = {
     onLayoutReady: (cb: () => void) => setTimeout(cb, 0)
   };
