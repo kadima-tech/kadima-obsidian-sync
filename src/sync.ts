@@ -608,11 +608,18 @@ export class KadimaSyncEngine {
 
     if (mutation.deleted) {
       if (existing instanceof TFile) {
-        await this.withSuppressedEvents(async () => {
-          // trashFile honours the user's "deleted files" preference; vault.delete
-          // would bypass it.
-          await this.app.fileManager.trashFile(existing);
-        });
+        // trashFile honours the user's "deleted files" preference; vault.delete
+        // would bypass it. Since Obsidian 1.15.1 it resolves to false when the
+        // file could not be trashed. Older apps (min 1.6.6) resolve to void,
+        // so only an explicit false means the delete did not happen.
+        const removed = await this.withSuppressedEvents(() =>
+          this.app.fileManager.trashFile(existing)
+        );
+        if (removed === false) {
+          throw new Error(
+            `Could not delete "${mutation.path}": Obsidian could not move it to the trash`
+          );
+        }
       }
       this.store.upsertFileState(mutation.path, {
         kind: mutation.kind,

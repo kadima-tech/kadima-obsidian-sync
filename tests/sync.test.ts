@@ -244,6 +244,41 @@ describe('KadimaSyncEngine Integration', () => {
         expect(store.getFileState('deprecated.md')?.deleted).toBe(true);
     });
 
+    it('should leave a remote deletion unapplied when trash fails', async () => {
+        store.setVaultId('v-123');
+        store.setCursor('c-1');
+
+        app.vault.__setupFile('deprecated.md', 'Old content');
+        store.upsertFileState('deprecated.md', { lastSyncedRevision: 'rev-old', lastSyncedHash: 'hash-old' });
+        app.fileManager.trashFile = async () => false;
+
+        server.use(
+            http.post(`${API_BASE}/api/obsidian/sync/pull`, () => {
+                return HttpResponse.json({
+                    cursor: 'c-2',
+                    hasMore: false,
+                    changes: [
+                        {
+                            mutationId: 'mut-remote-del',
+                            path: 'deprecated.md',
+                            kind: 'text',
+                            revision: 'rev-del',
+                            deleted: true,
+                            updatedAt: Date.now()
+                        }
+                    ]
+                });
+            })
+        );
+
+        await engine.syncNow('manual');
+
+        expect(store.sync.lastSyncError).toMatch(/trash/i);
+        expect(app.vault.getAbstractFileByPath('deprecated.md')).not.toBeNull();
+        expect(store.getFileState('deprecated.md')?.deleted).not.toBe(true);
+        expect(store.sync.cursor).toBe('c-1');
+    });
+
     it('should handle simple conflicts by creating a local copy', async () => {
         store.setVaultId('v-123');
         store.setCursor('c-1');
